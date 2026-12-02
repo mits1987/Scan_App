@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>{{ page_title }}</title>
+<link rel="manifest" href="/scan-manifest.json">
+<link rel="apple-touch-icon" href="/scan-icon-192.png">
+<link rel="icon" href="/scan-icon-192.png">
+<style>
+:root{
+  --bg:#eef2f7; --card:#fff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --green:#15803d; --green-bg:#dcfce7; --red:#b91c1c; --red-bg:#fee2e2;
+  --amber:#b45309; --amber-bg:#fef3c7; --blue:#1d4ed8;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:var(--bg); color:var(--ink); font-size:18px; line-height:1.35;
+  overscroll-behavior:none;
+}
+.app{height:100%;display:flex;flex-direction:column}
+.screen{flex:1;display:none;flex-direction:column;min-height:0}
+.screen.on{display:flex}
+
+/* header */
+.hdr{display:flex;align-items:center;gap:8px;padding:11px 14px;background:var(--card);border-bottom:1px solid var(--line);flex:0 0 auto}
+.hdr h1{font-size:17px;margin:0;font-weight:800;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{font-size:12px;font-weight:800;padding:4px 9px;border-radius:999px;background:#f1f5f9;color:var(--muted);border:0;white-space:nowrap}
+.pill.warn{background:var(--amber-bg);color:var(--amber)}
+.pill.err{background:var(--red-bg);color:var(--red)}
+
+/* camera */
+.cam{position:relative;flex:1;background:#0b1220;min-height:0;display:none}
+.cam.on{display:block}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.frame{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.frame i{display:block;width:84%;height:32%;border:3px solid rgba(255,255,255,.9);border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.38)}
+
+/* scan screen */
+.scanarea{padding:16px 14px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;flex:0 0 auto}
+.big{width:100%;border:0;border-radius:16px;padding:24px 16px;font-size:21px;font-weight:900;letter-spacing:.5px;background:var(--ink);color:#fff;cursor:pointer}
+.big:active{transform:scale(.995)}
+.manual{display:flex;gap:9px}
+.manual input{flex:1;min-width:0;font-size:21px;font-weight:800;letter-spacing:.5px;padding:15px 13px;border:2px solid var(--line);border-radius:14px;background:#fff;text-transform:uppercase;font-family:inherit}
+.manual input::placeholder{text-transform:none;font-weight:600;color:#94a3b8}
+.manual input:focus{outline:none;border-color:var(--ink)}
+.manual button{border:0;border-radius:14px;padding:0 20px;font-size:17px;font-weight:900;background:var(--blue);color:#fff;font-family:inherit}
+.hint{margin:0;text-align:center;color:var(--muted);font-size:14px;font-weight:600}
+.hint.bad{color:var(--red)}
+
+/* loading */
+.load{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:var(--muted);font-weight:700}
+.spin{width:46px;height:46px;border-radius:50%;border:5px solid #dbe3ee;border-top-color:var(--ink);animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* order */
+.ordtop{flex:0 0 auto;padding:2px 6px 0;background:var(--bg)}
+.ghost{background:none;border:0;color:var(--muted);font-weight:800;font-size:14px;padding:9px 10px;font-family:inherit}
+.ordscroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 12px 14px;min-height:0}
+.card{background:var(--card);border-radius:18px;padding:16px;box-shadow:0 1px 2px rgba(15,23,42,.08)}
+.orow{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}
+.ono{font-size:20px;font-weight:900;letter-spacing:.3px;font-variant-numeric:tabular-nums}
+.state{font-size:12px;font-weight:900;padding:5px 10px;border-radius:999px;background:#e2e8f0;color:#334155;text-align:right;max-width:55%;line-height:1.25}
+.state.s2{background:var(--amber-bg);color:var(--amber)}
+.state.s3{background:#dbeafe;color:#1e40af}
+.state.s4{background:#ede9fe;color:#5b21b6}
+.state.s5{background:var(--green-bg);color:var(--green)}
+.state.s6{background:var(--red-bg);color:var(--red)}
+.job{font-size:25px;font-weight:900;line-height:1.18;margin:12px 0 5px;word-break:break-word}
+.sub{color:var(--muted);font-size:15px;font-weight:700}
+.sub span+span:before{content:" · ";color:#cbd5e1}
+.cyl{margin:15px 0 4px;text-align:center;background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:11px}
+.cyl b{display:block;font-size:42px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+.cyl span{font-size:11px;letter-spacing:1.6px;font-weight:900;color:var(--muted)}
+.specs{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:14px}
+.spec{background:#fff;padding:9px 11px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.spec .k{font-size:10px;letter-spacing:.6px;font-weight:900;color:var(--muted);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spec .v{font-size:20px;font-weight:900;font-variant-numeric:tabular-nums}
+
+/* actions */
+.ordact{flex:0 0 auto;max-height:55vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:11px 12px calc(11px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+.primary{width:100%;border:0;border-radius:16px;padding:21px 14px;font-size:20px;font-weight:900;letter-spacing:.4px;text-transform:uppercase;background:var(--green);color:#fff;font-family:inherit}
+.primary:disabled{opacity:.55}
+.secondary{width:100%;border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-top:9px;font-size:16px;font-weight:800;background:#f8fafc;color:#334155;font-family:inherit;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.secondary span{color:var(--muted);font-size:13px;font-weight:700;text-transform:none}
+.secondary:disabled{opacity:.55}
+.locked{width:100%;border-radius:16px;padding:15px;text-align:center;background:#f1f5f9;color:var(--muted);font-weight:900;font-size:15px;border:1px dashed #cbd5e1}
+.locked b{display:block;margin-top:5px;font-size:13px;font-weight:800;color:#94a3b8}
+
+/* done */
+.done{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:22px;gap:6px}
+.done .ic{font-size:72px;line-height:1}
+.done .ic.ok{color:var(--green)}
+.done .ic.pending{color:var(--amber)}
+.done h2{font-size:28px;margin:0;font-weight:900}
+.done .to{font-size:19px;color:var(--muted);font-weight:800}
+.done .cd{margin-top:10px;font-size:14px;color:var(--muted);font-weight:700}
+
+/* sheets */
+.sheet{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:flex-end;z-index:50}
+.sheet.on{display:flex}
+.sheet .box{width:100%;background:#fff;border-radius:20px 20px 0 0;padding:18px 14px calc(18px + env(safe-area-inset-bottom));animation:up .16s ease-out;max-height:88%;overflow:auto}
+@keyframes up{from{transform:translateY(22px);opacity:.6}to{transform:none;opacity:1}}
+.sheet h2{margin:0 0 3px;font-size:13px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:1.1px}
+.sheet .big2{font-size:23px;font-weight:900;margin-bottom:2px}
+.sheet .to2{font-size:16px;font-weight:800;color:var(--muted);margin-bottom:15px}
+.sheet .btns{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.sheet .btns button{border:0;border-radius:16px;padding:21px 0;font-size:25px;font-weight:900;font-family:inherit}
+.sheet .yes{background:var(--green);color:#fff}
+.sheet .no{background:#e2e8f0;color:#334155}
+.plist{margin:8px 0 14px}
+.pitem{padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;font-weight:600;color:#334155}
+.pitem b{display:block;font-weight:900;color:var(--ink);font-size:15px}
+
+/* toast */
+.toast{position:fixed;left:11px;right:11px;bottom:calc(14px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;padding:13px 15px;border-radius:14px;font-weight:800;font-size:15px;z-index:80;transform:translateY(160%);transition:transform .2s;pointer-events:none}
+.toast.on{transform:none}
+.toast.warn{background:var(--amber)}
+.toast.err{background:var(--red)}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ---------------- scan ---------------- -->
+  <section class="screen on" id="screen-scan">
+    <header class="hdr">
+      <h1 id="app-title">Scan Order</h1>
+      <button class="pill err" id="pill-problem" hidden></button>
+      <span class="pill warn" id="pill-pending" hidden></span>
+      <span class="pill" id="pill-net" hidden>Offline</span>
+      <button class="pill" id="btn-logout" title="Sign out">🚪 Sign out</button>
+    </header>
+
+    <div class="cam" id="cam-wrap">
+      <video id="video" playsinline muted autoplay></video>
+      <div class="frame"><i></i></div>
+    </div>
+
+    <div class="scanarea">
+      <button class="big" id="scan-btn">SCAN ORDER</button>
+      <div class="manual" id="manual-wrap">
+        <input id="manual" type="text" inputmode="text" autocomplete="off"
+               autocapitalize="characters" spellcheck="false" enterkeyhint="go"
+               placeholder="Or type the number">
+        <button id="manual-btn">GO</button>
+      </div>
+      <p class="hint" id="hint"></p>
+    </div>
+  </section>
+
+  <!-- ---------------- loading ---------------- -->
+  <section class="screen" id="screen-load">
+    <div class="load"><div class="spin"></div><p>Looking up order…</p></div>
+  </section>
+
+  <!-- ---------------- order ---------------- -->
+  <section class="screen" id="screen-order">
+    <div class="ordtop"><button class="ghost" id="o-back">↺ Scan another</button></div>
+    <div class="ordscroll">
+      <div class="card">
+        <div class="orow">
+          <span class="ono" id="o-name"></span>
+          <span class="state" id="o-state"></span>
+        </div>
+        <div class="job" id="o-job"></div>
+        <div class="sub"><span id="o-customer"></span><span id="o-jobtype"></span></div>
+        <div class="cyl"><b id="o-cyl"></b><span>CYLINDERS</span></div>
+        <div class="specs" id="o-specs"></div>
+      </div>
+    </div>
+    <div class="ordact" id="o-actions"></div>
+  </section>
+
+  <!-- ---------------- done ---------------- -->
+  <section class="screen" id="screen-done">
+    <div class="done">
+      <div class="ic ok" id="done-icon">✓</div>
+      <h2 id="done-title">Done</h2>
+      <div class="to" id="done-sub"></div>
+      <div class="cd">Back to scanner in <b id="done-count">3</b>s</div>
+      <button class="big" id="done-again" style="max-width:340px;margin-top:12px">SCAN NEXT</button>
+    </div>
+  </section>
+
+</div>
+
+<!-- confirm -->
+<div class="sheet" id="sheet">
+  <div class="box">
+    <h2>Change this order?</h2>
+    <div class="big2" id="sheet-text"></div>
+    <div class="to2" id="sheet-to"></div>
+    <div class="btns">
+      <button class="yes" id="sheet-yes">✓</button>
+      <button class="no" id="sheet-no">✕</button>
+    </div>
+  </div>
+</div>
+
+<!-- problems -->
+<div class="sheet" id="psheet">
+  <div class="box">
+    <h2>Needs attention</h2>
+    <div class="plist" id="plist"></div>
+    <div class="btns" style="grid-template-columns:1fr">
+      <button class="no" id="pclear">Clear</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="application/json" id="boot">{{ boot_json | safe }}</script>
+
+{% raw %}
+<script>
+(function () {
+  "use strict";
+
+  var boot = JSON.parse(document.getElementById("boot").textContent || "{}");
+
+  function $(id) { return document.getElementById(id); }
+
+  var ui = {
+    title: $("app-title"),
+    problem: $("pill-problem"),
+    pending: $("pill-pending"),
+    net: $("pill-net"),
+    logoutBtn: $("btn-logout"),
+    camWrap: $("cam-wrap"),
+    video: $("video"),
+    scanBtn: $("scan-btn"),
+    manualWrap: $("manual-wrap"),
+    manual: $("manual"),
+    manualBtn: $("manual-btn"),
+    hint: $("hint"),
+    oName: $("o-name"), oState: $("o-state"), oJob: $("o-job"),
+    oCustomer: $("o-customer"), oJobtype: $("o-jobtype"), oCyl: $("o-cyl"),
+    oSpecs: $("o-specs"), oActions: $("o-actions"), oBack: $("o-back"),
+    doneIcon: $("done-icon"), doneTitle: $("done-title"), doneSub: $("done-sub"),
+    doneCount: $("done-count"), doneAgain: $("done-again"),
+    sheet: $("sheet"), sheetText: $("sheet-text"), sheetTo: $("sheet-to"),
+    sheetYes: $("sheet-yes"), sheetNo: $("sheet-no"),
+    psheet: $("psheet"), plist: $("plist"), pclear: $("pclear"),
+    toast: $("toast")
+  };
+
+  var state = {
+    payload: null, order: null, busy: false,
+    scanning: false, cameraOk: false,
+    tickTimer: null, doneTimer: null, toastTimer: null
+  };
+
+  /* ------------------------------------------------ ui helpers */
+
+  function screen(name) {
+    ["scan", "load", "order", "done"].forEach(function (n) {
+      $("screen-" + n).classList.toggle("on", n === name);
+    });
+  }
+
+  function toast(text, kind) {
+    ui.toast.textContent = text;
+    ui.toast.className = "toast on" + (kind ? " " + kind : "");
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function () {
+      ui.toast.className = "toast";
+    }, 4200);
+  }
+
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+      var r = (Math.random() * 16) | 0;
+      return (c === "x" ? r : (r & 3) | 8).toString(16);
+    });
+  }
+
+  function logout() {
+    // Use Frappe's API logout endpoint
+    fetch("/api/method/logout", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Frappe-CSRF-Token": boot.csrf_token || ""
+      }
+    }).then(function () {
+      window.location.href = "/login?redirect-to=/scan";
+    }).catch(function () {
+      window.location.href = "/login?redirect-to=/scan";
+    });
+  }
+
+  function beep() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      var ctx = new Ctx();
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 1180;
+      gain.gain.value = 0.14;
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start();
+      setTimeout(function () { osc.stop(); ctx.close(); }, 120);
+    } catch (e) { /* silence is fine */ }
+  }
+
+  function vibrate() {
+    try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {}
+  }
+
+  /* ------------------------------------------------ storage */
+
+  var DB_NAME = "scan-app", DB_VER = 1, dbPromise = null;
+
+  function db() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function (resolve, reject) {
+      var req = indexedDB.open(DB_NAME, DB_VER);
+      req.onupgradeneeded = function () {
+        var d = req.result;
+        if (!d.objectStoreNames.contains("orders")) d.createObjectStore("orders", { keyPath: "name" });
+        if (!d.objectStoreNames.contains("queue")) d.createObjectStore("queue", { keyPath: "client_uuid" });
+        if (!d.objectStoreNames.contains("failed")) d.createObjectStore("failed", { keyPath: "client_uuid" });
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+    return dbPromise;
+  }
+
+  function idb(store, mode, fn) {
+    return db().then(function (d) {
+      return new Promise(function (resolve, reject) {
+        var tx = d.transaction(store, mode);
+        var out = fn(tx.objectStore(store));
+        tx.oncomplete = function () { resolve(out && out.result !== undefined ? out.result : undefined); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+
+  function put(store, value) { return idb(store, "readwrite", function (s) { return s.put(value); }); }
+  function del(store, key) { return idb(store, "readwrite", function (s) { return s.delete(key); }); }
+  function getOne(store, key) { return idb(store, "readonly", function (s) { return s.get(key); }); }
+  function getAll(store) { return idb(store, "readonly", function (s) { return s.getAll(); }); }
+  function count(store) { return idb(store, "readonly", function (s) { return s.count(); }); }
+
+  /* ------------------------------------------------ api */
+
+  function api(method, args) {
+    var body = new URLSearchParams();
+    Object.keys(args || {}).forEach(function (k) {
+      var v = args[k];
+      body.set(k, v === null || v === undefined ? "" : String(v));
+    });
+    body.set("csrf_token", boot.csrf_token || "");
+
+    return fetch("/api/method/scan_app.api." + method, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "X-Frappe-CSRF-Token": boot.csrf_token || ""
+      },
+      body: body.toString()
+    }).then(function (res) {
+      if (res.status === 403) {
+        // A cached page can carry a csrf token from an older session. Drop the
+        // cache so the post-login load comes fresh from the network.
+        var go = function () { location.href = "/login?redirect-to=/scan"; };
+        if (window.caches && caches.keys) {
+          caches.keys()
+            .then(function (keys) {
+              return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+            })
+            .then(go)
+            .catch(go);
+        } else {
+          go();
+        }
+        throw new Error("auth");
+      }
+      if (!res.ok) throw new Error("http_" + res.status);
+      return res.json();
+    }).then(function (data) {
+      return data.message;
+    });
+  }
+
+  /* ------------------------------------------------ camera */
+
+  var FORMATS = ["code_128", "code_39", "code_93", "codabar", "ean_13", "ean_8",
+                 "itf", "upc_a", "upc_e", "qr_code", "data_matrix", "pdf417", "aztec"];
+
+  var stream = null, detector = null;
+
+  function camNote(text, bad) {
+    ui.hint.textContent = text || boot.hint || "";
+    ui.hint.classList.toggle("bad", !!bad);
+  }
+
+  function supportedFormats() {
+    if (!("BarcodeDetector" in window)) return Promise.resolve([]);
+    return BarcodeDetector.getSupportedFormats().catch(function () { return []; });
+  }
+
+  function startCamera() {
+    if (state.scanning) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return camNote("This phone cannot open the camera. Type the number instead.", true);
+    }
+
+    supportedFormats().then(function (formats) {
+      if (!formats.length) {
+        return camNote("This phone cannot read barcodes. Type the number instead.", true);
+      }
+      var use = FORMATS.filter(function (f) { return formats.indexOf(f) !== -1; });
+      try { detector = new BarcodeDetector({ formats: use }); }
+      catch (e) { detector = new BarcodeDetector(); }
+
+      return navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }
+      }).then(function (media) {
+        stream = media;
+        ui.video.srcObject = media;
+        var played = ui.video.play();
+        if (played && played.catch) played.catch(function () {});
+        state.scanning = true;
+        state.cameraOk = true;
+        ui.camWrap.classList.add("on");
+        ui.scanBtn.hidden = true;
+        camNote(boot.hint || "");
+        tick();
+      }).catch(function (err) {
+        var denied = err && (err.name === "NotAllowedError" || err.name === "SecurityError");
+        camNote(denied
+          ? "Camera is blocked. Allow it in Chrome settings, or type the number."
+          : "Camera did not open. Type the number instead.", true);
+      });
+    });
+  }
+
+  function stopCamera() {
+    state.scanning = false;
+    if (state.tickTimer) { clearTimeout(state.tickTimer); state.tickTimer = null; }
+    if (stream) {
+      try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      stream = null;
+    }
+    ui.video.srcObject = null;
+    ui.camWrap.classList.remove("on");
+    ui.scanBtn.hidden = false;
+  }
+
+  function tick() {
+    if (!state.scanning || !detector) return;
+    detector.detect(ui.video).then(function (codes) {
+      if (codes && codes.length) {
+        var value = (codes[0].rawValue || "").trim();
+        if (value) return onCode(value);
+      }
+      state.tickTimer = setTimeout(tick, 140);
+    }).catch(function () {
+      state.tickTimer = setTimeout(tick, 400);
+    });
+  }
+
+  function onCode(value) {
+    if (state.busy) return;
+    stopCamera();
+    beep();
+    vibrate();
+    ui.manual.value = value;
+    lookup(value);
+  }
+
+  /* ------------------------------------------------ lookup */
+
+  function lookup(raw) {
+    var so = String(raw || "").trim();
+    if (!so || state.busy) return;
+
+    state.busy = true;
+    screen("load");
+
+    var done = function () { state.busy = false; };
+
+    if (!navigator.onLine) {
+      getOne("orders", so).then(function (hit) {
+        return hit || getOne("orders", so.toUpperCase());
+      }).then(function (hit) {
+        done();
+        if (hit) { renderOrder({ ok: true, order: hit, next: hit._next, steps: hit._steps, next_locked: hit._locked, meta: hit._meta }); return; }
+        screen("scan");
+        toast("No internet. Scan this order once while online first.", "warn");
+      }).catch(function () {
+        done(); screen("scan");
+        toast("No internet. Try again when connected.", "warn");
+      });
+      return;
+    }
+
+    api("scan_order", { so: so }).then(function (res) {
+      done();
+      if (!res || res.ok === false) {
+        screen("scan");
+        toast((res && res.message) || "Order not found.", "err");
+        return;
+      }
+      var cached = res.order;
+      cached._next = res.next;
+      cached._steps = res.steps;
+      cached._locked = res.next_locked;
+      cached._meta = res.meta;
+      put("orders", cached).catch(function () {});
+      renderOrder(res);
+    }).catch(function () {
+      done();
+      screen("scan");
+      toast("Could not reach the server. Try again.", "err");
+    });
+  }
+
+  /* ------------------------------------------------ render */
+
+  function renderOrder(res) {
+    state.payload = res;
+    state.order = res.order;
+
+    var o = res.order;
+    ui.oName.textContent = o.name || "—";
+    ui.oState.textContent = o.workflow_state || "—";
+    ui.oState.className = "state s" + (o.state_idx || 0);
+    ui.oJob.textContent = o.job_name || "—";
+    ui.oCustomer.textContent = o.customer || "—";
+    ui.oJobtype.textContent = o.job_type || "";
+    ui.oCyl.textContent = o.cylinders || "—";
+
+    ui.oSpecs.textContent = "";
+    (o.specs || []).forEach(function (spec) {
+      var row = document.createElement("div");
+      row.className = "spec";
+      var k = document.createElement("span");
+      k.className = "k";
+      k.textContent = spec.label || spec.fieldname;
+      var v = document.createElement("span");
+      v.className = "v";
+      v.textContent = spec.value || "—";
+      row.appendChild(k);
+      row.appendChild(v);
+      ui.oSpecs.appendChild(row);
+    });
+
+    renderActions(res);
+    screen("order");
+  }
+
+  function renderActions(res) {
+    ui.oActions.textContent = "";
+
+    // Every transition this user may apply - the same set the Desk shows in
+    // its workflow dropdown. The first one is the primary action.
+    var steps = res.steps && res.steps.length ? res.steps : (res.next ? [res.next] : []);
+
+    if (steps.length) {
+      steps.forEach(function (step, i) {
+        var btn = document.createElement("button");
+        btn.className = i === 0 ? "primary" : "secondary";
+        btn.type = "button";
+        btn.textContent = step.action;
+        if (i > 0) {
+          var to = document.createElement("span");
+          to.textContent = step.to_state;
+          btn.appendChild(to);
+        }
+        btn.addEventListener("click", function () { askConfirm(step); });
+        ui.oActions.appendChild(btn);
+      });
+      return;
+    }
+
+    var box = document.createElement("div");
+    box.className = "locked";
+
+    if (res.next_locked) {
+      box.textContent = "Waiting for " + (res.next_locked.required_role || "someone else");
+      var sub = document.createElement("b");
+      sub.textContent = res.next_locked.action;
+      box.appendChild(sub);
+    } else {
+      var reason = res.meta && res.meta.reason;
+      if (reason === "final_state") box.textContent = "This order is finished.";
+      else if (reason === "no_forward_step") box.textContent = "No next step. Ask your manager.";
+      else box.textContent = "No action for you on this order.";
+    }
+    ui.oActions.appendChild(box);
+  }
+
+  /* ------------------------------------------------ apply */
+
+  function askConfirm(step) {
+    if (!boot.confirm) return applyStep(step);
+    ui.sheetText.textContent = step.action;
+    ui.sheetTo.textContent = step.from_state + " → " + step.to_state;
+    ui.sheet.classList.add("on");
+    ui.sheetYes.onclick = function () {
+      ui.sheet.classList.remove("on");
+      applyStep(step);
+    };
+    ui.sheetNo.onclick = function () { ui.sheet.classList.remove("on"); };
+  }
+
+  function applyStep(step) {
+    if (state.busy || !state.order) return;
+
+    var item = {
+      client_uuid: uuid(),
+      so: state.order.name,
+      transition_id: step.id,
+      action: step.action,
+      to_state: step.to_state,
+      queued_at: new Date().toISOString(),
+      device: (navigator.userAgent || "").slice(0, 200)
+    };
+
+    if (!navigator.onLine) return queueIt(item, step);
+
+    state.busy = true;
+    var btns = ui.oActions.querySelectorAll("button");
+    btns.forEach(function (b) { b.disabled = true; });
+
+    api("apply_status", {
+      so: item.so, transition_id: item.transition_id, action: item.action,
+      to_state: item.to_state, client_uuid: item.client_uuid,
+      offline: 0, device: item.device, queued_at: item.queued_at
+    }).then(function (res) {
+      state.busy = false;
+      if (!res || res.ok === false) {
+        btns.forEach(function (b) { b.disabled = false; });
+        handleApplyError(res);
+        return;
+      }
+      if (res.order) {
+        var cached = res.order;
+        cached._next = res.next; cached._steps = res.steps; cached._locked = res.next_locked; cached._meta = res.meta;
+        put("orders", cached).catch(function () {});
+      }
+      showDone("sent", step);
+    }).catch(function (err) {
+      state.busy = false;
+      btns.forEach(function (b) { b.disabled = false; });
+      if (err && err.message === "auth") return;
+      // the request may have reached the server; the uuid makes a retry safe
+      queueIt(item, step);
+    });
+  }
+
+  function handleApplyError(res) {
+    var code = res && res.code;
+    if (code === "already_done" || code === "conflict") {
+      toast(res.message || "This order changed. Reloading.", "warn");
+      if (state.order) lookup(state.order.name);
+      return;
+    }
+    toast((res && res.message) || "Could not change the status.", "err");
+  }
+
+  function queueIt(item, step) {
+    if (!boot.offline) { toast("No internet. Try again when connected.", "warn"); return; }
+
+    count("queue").then(function (n) {
+      if (n >= boot.max_queue) {
+        toast("Too many saved actions. Connect to the internet first.", "warn");
+        return;
+      }
+      return put("queue", item).then(function () {
+        refreshBadges();
+        showDone("queued", step);
+      });
+    }).catch(function () {
+      toast("Could not save the action on this phone.", "err");
+    });
+  }
+
+  /* ------------------------------------------------ done */
+
+  function showDone(kind, step) {
+    var sent = kind === "sent";
+    ui.doneIcon.textContent = sent ? "✓" : "⏳";
+    ui.doneIcon.className = "ic " + (sent ? "ok" : "pending");
+    ui.doneTitle.textContent = sent ? "Done" : "Saved";
+    ui.doneSub.textContent = sent ? step.to_state : "Will send when internet returns";
+
+    screen("done");
+
+    var left = boot.auto_return || 3;
+    ui.doneCount.textContent = left;
+    clearInterval(state.doneTimer);
+    state.doneTimer = setInterval(function () {
+      left -= 1;
+      ui.doneCount.textContent = Math.max(left, 0);
+      if (left <= 0) backToScan();
+    }, 1000);
+  }
+
+  function backToScan() {
+    clearInterval(state.doneTimer);
+    state.doneTimer = null;
+    state.payload = null;
+    state.order = null;
+    ui.manual.value = "";
+    ui.oSpecs.textContent = "";
+    ui.oActions.textContent = "";
+    screen("scan");
+    if (state.cameraOk) startCamera();
+    flush();
+  }
+
+  /* ------------------------------------------------ queue */
+
+  var syncing = false;
+
+  function refreshBadges() {
+    Promise.all([count("queue"), count("failed")]).then(function (counts) {
+      var queued = counts[0], failed = counts[1];
+
+      ui.pending.hidden = !queued;
+      ui.pending.textContent = queued + " saved";
+
+      ui.problem.hidden = !failed;
+      ui.problem.textContent = "⚠ " + failed;
+
+      ui.net.hidden = navigator.onLine;
+    }).catch(function () {});
+  }
+
+  function flush() {
+    if (syncing || !navigator.onLine) return;
+    syncing = true;
+
+    getAll("queue").then(function (items) {
+      if (!items || !items.length) { syncing = false; refreshBadges(); return; }
+
+      var i = 0;
+      function next() {
+        if (i >= items.length) { syncing = false; refreshBadges(); return; }
+        var item = items[i++];
+
+        api("apply_status", {
+          so: item.so, transition_id: item.transition_id, action: item.action,
+          to_state: item.to_state, client_uuid: item.client_uuid,
+          offline: 1, device: item.device, queued_at: item.queued_at
+        }).then(function (res) {
+          // A business answer is final: retrying can never change it, so the
+          // item leaves the queue either way and the worker is told about it.
+          if (res && res.ok === false) {
+            if (res.code === "already_done") {
+              return del("queue", item.client_uuid).then(next);
+            }
+            return del("queue", item.client_uuid).then(function () {
+              return put("failed", {
+                client_uuid: item.client_uuid,
+                so: item.so,
+                action: item.action,
+                error: res.message || res.code
+              });
+            }).then(next);
+          }
+          del("queue", item.client_uuid).then(next);
+        }).catch(function () {
+          // Only a transport problem stops the run; everything else retries later.
+          syncing = false;
+          refreshBadges();
+        });
+      }
+      next();
+    }).catch(function () { syncing = false; });
+  }
+
+  function showProblems() {
+    getAll("failed").then(function (items) {
+      ui.plist.textContent = "";
+      if (!items.length) {
+        var empty = document.createElement("div");
+        empty.className = "pitem";
+        empty.textContent = "Nothing to show.";
+        ui.plist.appendChild(empty);
+      }
+      items.forEach(function (item) {
+        var row = document.createElement("div");
+        row.className = "pitem";
+        var title = document.createElement("b");
+        title.textContent = item.so + " — " + item.action;
+        row.appendChild(title);
+        row.appendChild(document.createTextNode(item.error || "Not applied."));
+        ui.plist.appendChild(row);
+      });
+      ui.psheet.classList.add("on");
+    });
+  }
+
+  /* ------------------------------------------------ events */
+
+  ui.scanBtn.addEventListener("click", function () { startCamera(); });
+
+  ui.logoutBtn.addEventListener("click", function () { logout(); });
+
+  ui.manualBtn.addEventListener("click", function () {
+    lookup(ui.manual.value.toUpperCase());
+  });
+
+  ui.manual.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      lookup(ui.manual.value.toUpperCase());
+    }
+  });
+
+  ui.doneAgain.addEventListener("click", backToScan);
+  ui.oBack.addEventListener("click", backToScan);
+  ui.problem.addEventListener("click", showProblems);
+  ui.pclear.addEventListener("click", function () {
+    getAll("failed").then(function (items) {
+      return Promise.all(items.map(function (i) { return del("failed", i.client_uuid); }));
+    }).then(function () {
+      ui.psheet.classList.remove("on");
+      refreshBadges();
+    });
+  });
+
+  window.addEventListener("online", function () { refreshBadges(); flush(); });
+  window.addEventListener("offline", refreshBadges);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) { refreshBadges(); flush(); }
+  });
+
+  /* ------------------------------------------------ boot */
+
+  ui.title.textContent = boot.title || "Scan Order";
+  document.title = boot.title || "Scan Order";
+  camNote(boot.hint || "");
+
+  if (!boot.manual) ui.manualWrap.hidden = true;
+  refreshBadges();
+  flush();
+
+  // Auto-open the camera only when permission was already granted. The very
+  // first time Chrome needs a real tap before it will show the prompt.
+  (function autoStart() {
+    if (!navigator.permissions || !navigator.permissions.query) return;
+    navigator.permissions.query({ name: "camera" }).then(function (perm) {
+      if (perm.state === "granted") startCamera();
+    }).catch(function () {});
+  })();
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("/scan-sw.js", { scope: "/scan" }).catch(function () {});
+    });
+  }
+})();
+</script>
+{% endraw %}
+</body>
+</html>

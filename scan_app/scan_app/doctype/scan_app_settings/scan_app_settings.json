@@ -1,0 +1,159 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "creation": "2026-12-02 11:19:05.622473",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "app_title",
+  "scan_hint",
+  "sec_fields",
+  "job_name_field",
+  "job_type_field",
+  "cylinder_qty_field",
+  "spec_fields",
+  "sec_workflow",
+  "allowed_role_suffix",
+  "forward_only",
+  "sec_offline",
+  "allow_offline_queue",
+  "max_queue",
+  "allow_manual_entry",
+  "sec_behaviour",
+  "confirm_before_apply",
+  "auto_return_seconds"
+ ],
+ "fields": [
+  {
+   "default": "Scan Order",
+   "fieldname": "app_title",
+   "fieldtype": "Data",
+   "label": "App Title"
+  },
+  {
+   "default": "Point the camera at the barcode",
+   "fieldname": "scan_hint",
+   "fieldtype": "Data",
+   "label": "Scan Hint"
+  },
+  {
+   "fieldname": "sec_fields",
+   "fieldtype": "Section Break",
+   "label": "Sales Order Fields"
+  },
+  {
+   "default": "custom_job_name",
+   "description": "Fieldname on Sales Order that holds the job name.",
+   "fieldname": "job_name_field",
+   "fieldtype": "Data",
+   "label": "Job Name Field"
+  },
+  {
+   "default": "custom_jobtype",
+   "description": "Fieldname on Sales Order that holds the job type.",
+   "fieldname": "job_type_field",
+   "fieldtype": "Data",
+   "label": "Job Type Field"
+  },
+  {
+   "default": "custom_no_of_cylinders",
+   "description": "Fieldname on Sales Order that holds the cylinder count.",
+   "fieldname": "cylinder_qty_field",
+   "fieldtype": "Data",
+   "label": "Cylinder Qty Field"
+  },
+  {
+   "default": "custom_design_hight\ncustom_design_width\ncustom_final_height\ncustom_cylinder_diameter\ncustom_final_dia\ncustom_ms_dia\ncustom_additional_width\ncustom_material_width",
+   "description": "One Sales Order fieldname per line. Labels are read from ERPNext, so renaming a field updates the app automatically.",
+   "fieldname": "spec_fields",
+   "fieldtype": "Small Text",
+   "label": "Specification Fields"
+  },
+  {
+   "fieldname": "sec_workflow",
+   "fieldtype": "Section Break",
+   "label": "Workflow"
+  },
+  {
+   "description": "Only transitions whose allowed role ends with this suffix are offered. Leave empty to offer exactly the same transitions as the Desk (any role the user has).",
+   "fieldname": "allowed_role_suffix",
+   "fieldtype": "Data",
+   "label": "Allowed Role Suffix"
+  },
+  {
+   "default": "0",
+   "description": "Hide backwards transitions. Untick to offer the same transitions as the Desk, rollbacks included.",
+   "fieldname": "forward_only",
+   "fieldtype": "Check",
+   "label": "Forward Only"
+  },
+  {
+   "fieldname": "sec_offline",
+   "fieldtype": "Section Break",
+   "label": "Offline"
+  },
+  {
+   "default": "1",
+   "fieldname": "allow_offline_queue",
+   "fieldtype": "Check",
+   "label": "Allow Offline Queue"
+  },
+  {
+   "default": "200",
+   "fieldname": "max_queue",
+   "fieldtype": "Int",
+   "label": "Max Queued Actions"
+  },
+  {
+   "default": "1",
+   "fieldname": "allow_manual_entry",
+   "fieldtype": "Check",
+   "label": "Allow Manual Entry"
+  },
+  {
+   "fieldname": "sec_behaviour",
+   "fieldtype": "Section Break",
+   "label": "Behaviour"
+  },
+  {
+   "default": "1",
+   "description": "Ask for a second tap before changing the status.",
+   "fieldname": "confirm_before_apply",
+   "fieldtype": "Check",
+   "label": "Ask Before Applying"
+  },
+  {
+   "default": "3",
+   "fieldname": "auto_return_seconds",
+   "fieldtype": "Int",
+   "label": "Auto Return (seconds)"
+  }
+ ],
+ "grid_page_length": 50,
+ "issingle": 1,
+ "link_display_mode": "Search",
+ "links": [],
+ "modified": "2026-12-02 11:19:05.622473",
+ "modified_by": "Administrator",
+ "module": "Scan App",
+ "name": "Scan App Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
