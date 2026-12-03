@@ -9,14 +9,11 @@ SETTINGS = "Scan App Settings"
 
 DEFAULT_SPEC_FIELDS = "\n".join(
 	[
-		"custom_design_hight",
-		"custom_design_width",
 		"custom_final_height",
+		"custom_full_width",
 		"custom_cylinder_diameter",
 		"custom_final_dia",
 		"custom_ms_dia",
-		"custom_additional_width",
-		"custom_material_width",
 	]
 )
 
