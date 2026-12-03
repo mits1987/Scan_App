@@ -143,9 +143,6 @@ body{
   <header class="hdr">
     <div class="hdrwho">
       <span class="who"><span class="who-ic">&#128100;</span><span class="who-name" id="who-name">&#8230;</span></span>
-      <button class="pill err" id="pill-problem" hidden></button>
-      <span class="pill warn" id="pill-pending" hidden></span>
-      <span class="pill" id="pill-net" hidden>Offline</span>
       <button class="iconbtn btn-rescan" id="btn-rescan" title="Scan another order" aria-label="Scan another order">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
@@ -232,17 +229,6 @@ body{
   </div>
 </div>
 
-<!-- problems -->
-<div class="sheet" id="psheet">
-  <div class="box">
-    <h2>Needs attention</h2>
-    <div class="plist" id="plist"></div>
-    <div class="btns" style="grid-template-columns:1fr">
-      <button class="no" id="pclear">Clear</button>
-    </div>
-  </div>
-</div>
-
 <div class="toast" id="toast"></div>
 
 <script type="application/json" id="boot">{{ boot_json | safe }}</script>
@@ -258,9 +244,6 @@ body{
 
   var ui = {
     whoName: $("who-name"),
-    problem: $("pill-problem"),
-    pending: $("pill-pending"),
-    net: $("pill-net"),
     rescanBtn: $("btn-rescan"),
     logoutBtn: $("btn-logout"),
     camWrap: $("cam-wrap"),
@@ -790,7 +773,6 @@ body{
         return;
       }
       return put("queue", item).then(function () {
-        refreshBadges();
         showDone("queued", step);
       });
     }).catch(function () {
@@ -836,30 +818,16 @@ body{
 
   var syncing = false;
 
-  function refreshBadges() {
-    Promise.all([count("queue"), count("failed")]).then(function (counts) {
-      var queued = counts[0], failed = counts[1];
-
-      ui.pending.hidden = !queued;
-      ui.pending.textContent = queued + " saved";
-
-      ui.problem.hidden = !failed;
-      ui.problem.textContent = "⚠ " + failed;
-
-      ui.net.hidden = navigator.onLine;
-    }).catch(function () {});
-  }
-
   function flush() {
     if (syncing || !navigator.onLine) return;
     syncing = true;
 
     getAll("queue").then(function (items) {
-      if (!items || !items.length) { syncing = false; refreshBadges(); return; }
+      if (!items || !items.length) { syncing = false; return; }
 
       var i = 0;
       function next() {
-        if (i >= items.length) { syncing = false; refreshBadges(); return; }
+        if (i >= items.length) { syncing = false; return; }
         var item = items[i++];
 
         api("apply_status", {
@@ -886,34 +854,11 @@ body{
         }).catch(function (err) {
           // Only a transport problem stops the run; everything else retries later.
           syncing = false;
-          refreshBadges();
           if (err && err.message === "csrf") reloadFresh();
         });
       }
       next();
     }).catch(function () { syncing = false; });
-  }
-
-  function showProblems() {
-    getAll("failed").then(function (items) {
-      ui.plist.textContent = "";
-      if (!items.length) {
-        var empty = document.createElement("div");
-        empty.className = "pitem";
-        empty.textContent = "Nothing to show.";
-        ui.plist.appendChild(empty);
-      }
-      items.forEach(function (item) {
-        var row = document.createElement("div");
-        row.className = "pitem";
-        var title = document.createElement("b");
-        title.textContent = item.so + " — " + item.action;
-        row.appendChild(title);
-        row.appendChild(document.createTextNode(item.error || "Not applied."));
-        ui.plist.appendChild(row);
-      });
-      ui.psheet.classList.add("on");
-    });
   }
 
   /* ------------------------------------------------ events */
@@ -936,20 +881,11 @@ body{
   });
 
   ui.doneAgain.addEventListener("click", backToScan);
-  ui.problem.addEventListener("click", showProblems);
-  ui.pclear.addEventListener("click", function () {
-    getAll("failed").then(function (items) {
-      return Promise.all(items.map(function (i) { return del("failed", i.client_uuid); }));
-    }).then(function () {
-      ui.psheet.classList.remove("on");
-      refreshBadges();
-    });
-  });
 
-  window.addEventListener("online", function () { refreshBadges(); flush(); });
-  window.addEventListener("offline", refreshBadges);
+  window.addEventListener("online", flush);
+  window.addEventListener("offline", function () {});
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden) { refreshBadges(); flush(); }
+    if (!document.hidden) { flush(); }
   });
 
   /* ------------------------------------------------ boot */
@@ -970,7 +906,6 @@ body{
   }).catch(function () { /* offline: the cached page is all there is */ });
 
   if (!boot.manual) ui.manualWrap.hidden = true;
-  refreshBadges();
   flush();
 
   // Auto-open the camera only when permission was already granted. The very
