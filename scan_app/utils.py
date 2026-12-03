@@ -12,6 +12,7 @@ DEFAULT_SPEC_FIELDS = "\n".join(
 		"custom_final_height",
 		"custom_full_width",
 		"custom_cylinder_diameter",
+		"custom_cylinder_tmm",
 		"custom_final_dia",
 		"custom_ms_dia",
 	]
