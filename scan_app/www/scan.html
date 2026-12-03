@@ -37,6 +37,12 @@ body{
 .who{display:flex;align-items:center;gap:6px;flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--muted)}
 .who-ic{font-size:13px;line-height:1}
 .who-name{color:var(--ink);font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.iconbtn{display:flex;align-items:center;justify-content:center;border:0;border-radius:13px;background:#f1f5f9;color:var(--ink);cursor:pointer;padding:0}
+.iconbtn svg{width:23px;height:23px;display:block}
+.btn-rescan,.btn-logout{width:46px;height:46px}
+.btn-rescan{background:#e2e8f0}
+.btn-logout{background:var(--red-bg);color:var(--red)}
+.iconbtn:active{transform:scale(.96)}
 .pill{font-size:12px;font-weight:800;padding:4px 9px;border-radius:999px;background:#f1f5f9;color:var(--muted);border:0;white-space:nowrap}
 .pill.warn{background:var(--amber-bg);color:var(--amber)}
 .pill.err{background:var(--red-bg);color:var(--red)}
@@ -66,8 +72,6 @@ body{
 @keyframes sp{to{transform:rotate(360deg)}}
 
 /* order */
-.ordtop{flex:0 0 auto;padding:2px 6px 0;background:var(--bg)}
-.ghost{background:none;border:0;color:var(--muted);font-weight:800;font-size:14px;padding:9px 10px;font-family:inherit}
 .ordscroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 12px 14px;min-height:0}
 .card{background:var(--card);border-radius:18px;padding:16px;box-shadow:0 1px 2px rgba(15,23,42,.08)}
 .orow{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}
@@ -146,7 +150,19 @@ body{
     </div>
     <div class="hdrwho">
       <span class="who"><span class="who-ic">&#128100;</span><span class="who-name" id="who-name">&#8230;</span></span>
-      <button class="pill" id="btn-logout" title="Sign out">&#128682; Sign out</button>
+      <button class="iconbtn btn-rescan" id="btn-rescan" title="Scan another order" aria-label="Scan another order">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+          <path d="M7 8v8M10.5 8v8M14 8v8M17 8v8"/>
+        </svg>
+      </button>
+      <button class="iconbtn btn-logout" id="btn-logout" title="Sign out" aria-label="Sign out">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+          <path d="M16 17l5-5-5-5"/>
+          <path d="M21 12H9"/>
+        </svg>
+      </button>
     </div>
   </header>
 
@@ -176,7 +192,6 @@ body{
 
   <!-- ---------------- order ---------------- -->
   <section class="screen" id="screen-order">
-    <div class="ordtop"><button class="ghost" id="o-back">↺ Scan another</button></div>
     <div class="ordscroll">
       <div class="card">
         <div class="orow">
@@ -251,6 +266,7 @@ body{
     problem: $("pill-problem"),
     pending: $("pill-pending"),
     net: $("pill-net"),
+    rescanBtn: $("btn-rescan"),
     logoutBtn: $("btn-logout"),
     camWrap: $("cam-wrap"),
     video: $("video"),
@@ -261,7 +277,7 @@ body{
     hint: $("hint"),
     oName: $("o-name"), oState: $("o-state"), oJob: $("o-job"),
     oCustomer: $("o-customer"), oJobtype: $("o-jobtype"), oCyl: $("o-cyl"),
-    oSpecs: $("o-specs"), oActions: $("o-actions"), oBack: $("o-back"),
+    oSpecs: $("o-specs"), oActions: $("o-actions"),
     doneIcon: $("done-icon"), doneTitle: $("done-title"), doneSub: $("done-sub"),
     doneCount: $("done-count"), doneAgain: $("done-again"),
     sheet: $("sheet"), sheetText: $("sheet-text"), sheetTo: $("sheet-to"),
@@ -909,6 +925,8 @@ body{
 
   ui.scanBtn.addEventListener("click", function () { startCamera(); });
 
+  ui.rescanBtn.addEventListener("click", backToScan);
+
   ui.logoutBtn.addEventListener("click", function () { logout(); });
 
   ui.manualBtn.addEventListener("click", function () {
@@ -923,7 +941,6 @@ body{
   });
 
   ui.doneAgain.addEventListener("click", backToScan);
-  ui.oBack.addEventListener("click", backToScan);
   ui.problem.addEventListener("click", showProblems);
   ui.pclear.addEventListener("click", function () {
     getAll("failed").then(function (items) {
