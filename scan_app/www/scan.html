@@ -30,9 +30,8 @@ body{
 .screen.on{display:flex}
 
 /* header */
-.hdr{display:flex;flex-direction:column;gap:5px;padding:9px 14px;background:var(--card);border-bottom:1px solid var(--line);flex:0 0 auto}
-.hdrmain{display:flex;align-items:center;gap:8px;min-width:0}
-.hdrwho{display:flex;align-items:center;gap:8px;min-width:0}
+.hdr{display:flex;align-items:center;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line);flex:0 0 auto}
+.hdrwho{display:flex;align-items:center;gap:8px;min-width:0;width:100%}
 .hdr h1{font-size:17px;margin:0;font-weight:800;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .who{display:flex;align-items:center;gap:6px;flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--muted)}
 .who-ic{font-size:13px;line-height:1}
@@ -142,14 +141,11 @@ body{
 
   <!-- ---------------- header ---------------- -->
   <header class="hdr">
-    <div class="hdrmain">
-      <h1 id="app-title">Scan Order</h1>
+    <div class="hdrwho">
+      <span class="who"><span class="who-ic">&#128100;</span><span class="who-name" id="who-name">&#8230;</span></span>
       <button class="pill err" id="pill-problem" hidden></button>
       <span class="pill warn" id="pill-pending" hidden></span>
       <span class="pill" id="pill-net" hidden>Offline</span>
-    </div>
-    <div class="hdrwho">
-      <span class="who"><span class="who-ic">&#128100;</span><span class="who-name" id="who-name">&#8230;</span></span>
       <button class="iconbtn btn-rescan" id="btn-rescan" title="Scan another order" aria-label="Scan another order">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
@@ -261,7 +257,6 @@ body{
   function $(id) { return document.getElementById(id); }
 
   var ui = {
-    title: $("app-title"),
     whoName: $("who-name"),
     problem: $("pill-problem"),
     pending: $("pill-pending"),
@@ -959,7 +954,6 @@ body{
 
   /* ------------------------------------------------ boot */
 
-  ui.title.textContent = boot.title || "Scan Order";
   document.title = boot.title || "Scan Order";
   ui.whoName.textContent = boot.full_name || boot.user || "";
   camNote(boot.hint || "");
