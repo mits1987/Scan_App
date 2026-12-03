@@ -30,8 +30,13 @@ body{
 .screen.on{display:flex}
 
 /* header */
-.hdr{display:flex;align-items:center;gap:8px;padding:11px 14px;background:var(--card);border-bottom:1px solid var(--line);flex:0 0 auto}
+.hdr{display:flex;flex-direction:column;gap:5px;padding:9px 14px;background:var(--card);border-bottom:1px solid var(--line);flex:0 0 auto}
+.hdrmain{display:flex;align-items:center;gap:8px;min-width:0}
+.hdrwho{display:flex;align-items:center;gap:8px;min-width:0}
 .hdr h1{font-size:17px;margin:0;font-weight:800;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who{display:flex;align-items:center;gap:6px;flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--muted)}
+.who-ic{font-size:13px;line-height:1}
+.who-name{color:var(--ink);font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pill{font-size:12px;font-weight:800;padding:4px 9px;border-radius:999px;background:#f1f5f9;color:var(--muted);border:0;white-space:nowrap}
 .pill.warn{background:var(--amber-bg);color:var(--amber)}
 .pill.err{background:var(--red-bg);color:var(--red)}
@@ -76,8 +81,9 @@ body{
 .job{font-size:25px;font-weight:900;line-height:1.18;margin:12px 0 5px;word-break:break-word}
 .sub{color:var(--muted);font-size:15px;font-weight:700}
 .sub span+span:before{content:" · ";color:#cbd5e1}
-.cyl{margin:15px 0 4px;text-align:center;background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:11px}
-.cyl b{display:block;font-size:42px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+.bigrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:15px 0 4px}
+.cyl{text-align:center;background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:11px;min-width:0}
+.cyl b{display:block;font-size:42px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .cyl span{font-size:11px;letter-spacing:1.6px;font-weight:900;color:var(--muted)}
 .specs{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:14px}
 .spec{background:#fff;padding:9px 11px;display:flex;flex-direction:column;gap:1px;min-width:0}
@@ -130,16 +136,22 @@ body{
 
 <div class="app">
 
-  <!-- ---------------- scan ---------------- -->
-  <section class="screen on" id="screen-scan">
-    <header class="hdr">
+  <!-- ---------------- header ---------------- -->
+  <header class="hdr">
+    <div class="hdrmain">
       <h1 id="app-title">Scan Order</h1>
       <button class="pill err" id="pill-problem" hidden></button>
       <span class="pill warn" id="pill-pending" hidden></span>
       <span class="pill" id="pill-net" hidden>Offline</span>
-      <button class="pill" id="btn-logout" title="Sign out">🚪 Sign out</button>
-    </header>
+    </div>
+    <div class="hdrwho">
+      <span class="who"><span class="who-ic">&#128100;</span><span class="who-name" id="who-name">&#8230;</span></span>
+      <button class="pill" id="btn-logout" title="Sign out">&#128682; Sign out</button>
+    </div>
+  </header>
 
+  <!-- ---------------- scan ---------------- -->
+  <section class="screen on" id="screen-scan">
     <div class="cam" id="cam-wrap">
       <video id="video" playsinline muted autoplay></video>
       <div class="frame"><i></i></div>
@@ -172,8 +184,11 @@ body{
           <span class="state" id="o-state"></span>
         </div>
         <div class="job" id="o-job"></div>
-        <div class="sub"><span id="o-customer"></span><span id="o-jobtype"></span></div>
-        <div class="cyl"><b id="o-cyl"></b><span>CYLINDERS</span></div>
+        <div class="sub"><span id="o-customer"></span></div>
+        <div class="bigrow">
+          <div class="cyl"><b id="o-cyl"></b><span>CYLINDERS</span></div>
+          <div class="cyl"><b id="o-jobtype"></b><span>JOB TYPE</span></div>
+        </div>
         <div class="specs" id="o-specs"></div>
       </div>
     </div>
@@ -232,6 +247,7 @@ body{
 
   var ui = {
     title: $("app-title"),
+    whoName: $("who-name"),
     problem: $("pill-problem"),
     pending: $("pill-pending"),
     net: $("pill-net"),
@@ -285,19 +301,95 @@ body{
     });
   }
 
-  function logout() {
-    // Use Frappe's API logout endpoint
-    fetch("/api/method/logout", {
-      method: "POST",
+  /* ------------------------------------------------ session */
+
+  var reloading = false;
+
+  function goToLogin() {
+    // Drop the cached page too: it holds the name and the token of whoever
+    // was signed in before, and the next person must not see them.
+    var go = function () { location.href = "/login?redirect-to=/scan"; };
+    if (window.caches && caches.keys) {
+      caches.keys()
+        .then(function (keys) {
+          return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+        })
+        .then(go)
+        .catch(go);
+    } else {
+      go();
+    }
+  }
+
+  function reloadFresh() {
+    // The page on screen is not the one the server is looking at. Throw the
+    // cached copy away and start again from the network.
+    if (reloading) return;
+    // Never chase the same disagreement for ever.
+    var tries = 0;
+    try { tries = parseInt(sessionStorage.getItem("scan-reload") || "0", 10) || 0; } catch (e) {}
+    if (tries >= 2) return;
+    try { sessionStorage.setItem("scan-reload", String(tries + 1)); } catch (e) {}
+    reloading = true;
+    toast("Session changed. Reloading…", "warn");
+    var go = function () { location.reload(); };
+    if (window.caches && caches.keys) {
+      caches.keys()
+        .then(function (keys) {
+          return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+        })
+        .then(go)
+        .catch(go);
+    } else {
+      go();
+    }
+  }
+
+  var sessionPromise = null;
+
+  /* Ask the server who is signed in and for a CSRF token that belongs to
+   * that session. A GET is not token-checked, so this always answers. */
+  function refreshSession() {
+    if (sessionPromise) return sessionPromise;
+    sessionPromise = fetch("/api/method/scan_app.session.session_info", {
       credentials: "same-origin",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Frappe-CSRF-Token": boot.csrf_token || ""
+      cache: "no-store"
+    }).then(function (res) {
+      if (res.status === 401 || res.status === 403) {
+        goToLogin();
+        throw new Error("auth");
       }
+      if (!res.ok) throw new Error("http_" + res.status);
+      return res.json();
+    }).then(function (data) {
+      var info = data.message || {};
+      if (info.csrf_token) boot.csrf_token = info.csrf_token;
+      sessionPromise = null;
+      return info;
+    }).catch(function (err) {
+      sessionPromise = null;
+      throw err;
+    });
+    return sessionPromise;
+  }
+
+  function logout() {
+    // Frappe's logout is a POST and needs the session's CSRF token. A page
+    // from the cache can be holding an old one, and then the session would
+    // survive the sign-out, so refresh the token before sending it.
+    refreshSession().catch(function () {}).then(function () {
+      return fetch("/api/method/logout", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Frappe-CSRF-Token": boot.csrf_token || ""
+        }
+      });
     }).then(function () {
-      window.location.href = "/login?redirect-to=/scan";
+      goToLogin();
     }).catch(function () {
-      window.location.href = "/login?redirect-to=/scan";
+      goToLogin();
     });
   }
 
@@ -360,7 +452,7 @@ body{
 
   /* ------------------------------------------------ api */
 
-  function api(method, args) {
+  function api(method, args, retried) {
     var body = new URLSearchParams();
     Object.keys(args || {}).forEach(function (k) {
       var v = args[k];
@@ -377,21 +469,17 @@ body{
       },
       body: body.toString()
     }).then(function (res) {
-      if (res.status === 403) {
-        // A cached page can carry a csrf token from an older session. Drop the
-        // cache so the post-login load comes fresh from the network.
-        var go = function () { location.href = "/login?redirect-to=/scan"; };
-        if (window.caches && caches.keys) {
-          caches.keys()
-            .then(function (keys) {
-              return Promise.all(keys.map(function (k) { return caches.delete(k); }));
-            })
-            .then(go)
-            .catch(go);
-        } else {
-          go();
-        }
+      if (res.status === 401 || res.status === 403) {
+        // The session is gone. The page on screen is from somebody else's
+        // session, so throw it away and start at the login.
+        goToLogin();
         throw new Error("auth");
+      }
+      if (res.status === 400) {
+        // The token in this page no longer belongs to this session. Get the
+        // live one and send the request again.
+        if (retried) throw new Error("csrf");
+        return refreshSession().then(function () { return api(method, args, true); });
       }
       if (!res.ok) throw new Error("http_" + res.status);
       return res.json();
@@ -528,9 +616,11 @@ body{
       cached._meta = res.meta;
       put("orders", cached).catch(function () {});
       renderOrder(res);
-    }).catch(function () {
+    }).catch(function (err) {
       done();
       screen("scan");
+      if (err && err.message === "auth") return;
+      if (err && err.message === "csrf") { reloadFresh(); return; }
       toast("Could not reach the server. Try again.", "err");
     });
   }
@@ -664,6 +754,7 @@ body{
       state.busy = false;
       btns.forEach(function (b) { b.disabled = false; });
       if (err && err.message === "auth") return;
+      if (err && err.message === "csrf") { reloadFresh(); return; }
       // the request may have reached the server; the uuid makes a retry safe
       queueIt(item, step);
     });
@@ -781,10 +872,11 @@ body{
             }).then(next);
           }
           del("queue", item.client_uuid).then(next);
-        }).catch(function () {
+        }).catch(function (err) {
           // Only a transport problem stops the run; everything else retries later.
           syncing = false;
           refreshBadges();
+          if (err && err.message === "csrf") reloadFresh();
         });
       }
       next();
@@ -852,7 +944,19 @@ body{
 
   ui.title.textContent = boot.title || "Scan Order";
   document.title = boot.title || "Scan Order";
+  ui.whoName.textContent = boot.full_name || boot.user || "";
   camNote(boot.hint || "");
+
+  /* The page may have come out of the service-worker cache with the previous
+   * session's token and the previous user's name. Ask the server who is
+   * really signed in and start again if the two do not match. */
+  var pageUser = boot.user;
+  refreshSession().then(function (info) {
+    if (!info || !info.user) return;
+    if (info.user !== pageUser) { reloadFresh(); return; }
+    if (info.full_name) ui.whoName.textContent = info.full_name;
+    try { sessionStorage.removeItem("scan-reload"); } catch (e) {}
+  }).catch(function () { /* offline: the cached page is all there is */ });
 
   if (!boot.manual) ui.manualWrap.hidden = true;
   refreshBadges();

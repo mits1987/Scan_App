@@ -17,6 +17,9 @@ Store, no native build.
   which is exactly what the app looks up.
 - **Shows the order**: job name, customer, job type, cylinder count, and the
   specification fields you configure.
+- **Shows who is signed in.** The logged-in user's name sits in the header next
+  to the sign-out button, on every screen, so nobody applies a status change
+  under the wrong name.
 - **Offers exactly the transitions the desk offers.** The buttons come from
   Frappe's own `get_transitions()` — the same role and state rules the desk
   uses — so the phone and the desk can never disagree. The first button is the
@@ -161,6 +164,11 @@ a role violation, or a conflict. Plain double-taps are not recorded.
 - Order moved by someone else → server rejects with `conflict`, app reloads
 - Rollback attempt → `rollback_blocked`, "ask a manager to send it back"
 - Session expired → redirect to login
+- Page left open while the session changed → the app re-syncs the CSRF token
+  and retries the request instead of showing "Could not reach the server"
+- Phone re-logs in → the cached page is replaced by a fresh one, so the name
+  in the header and the token in the request always belong to the current
+  session
 - Camera denied → falls back to typing, with a message
 - `BarcodeDetector` unsupported → typing only, no dead button
 - Queue full → refuses and asks for a connection

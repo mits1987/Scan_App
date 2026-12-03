@@ -40,7 +40,11 @@ self.addEventListener("fetch", (event) => {
 	event.respondWith(cacheFirst(request));
 });
 
-/* Serve the cached page instantly, refresh it in the background. */
+/* Serve the page from the network whenever it answers, and fall back to the
+ * cached copy when it does not. The page embeds the session's CSRF token and
+ * the signed-in user's name, so a stale copy must never win over a fresh one:
+ * after a re-login the old token is rejected by the server and the old name
+ * belongs to somebody else. */
 async function page(request) {
 	const cache = await caches.open(VERSION);
 	const cached = await cache.match(PAGE);
@@ -57,10 +61,20 @@ async function page(request) {
 		})
 		.catch(() => null);
 
-	if (cached) return cached;
+	if (!cached) {
+		const fresh = await network;
+		return fresh || new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain" } });
+	}
 
-	const fresh = await network;
-	return fresh || new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain" } });
+	// Give the network a short head start so the app still opens instantly on
+	// a slow link, but never show a copy that the server has already replaced.
+	const winner = await Promise.race([
+		network,
+		new Promise((resolve) => setTimeout(() => resolve(null), 2500)),
+	]);
+
+	if (winner) return winner;
+	return cached;
 }
 
 async function cacheFirst(request) {
