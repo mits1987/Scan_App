@@ -425,12 +425,11 @@ def get_order_status_report(from_date, to_date, status=None, search=None):
 
 @frappe.whitelist()
 def get_default_date_range():
-    """Return a wide default date range that covers existing data."""
-    from frappe.utils import add_months, today, date
-    # Default to 6 months back to cover existing orders
+    """Return the default date range for the Order Status report (last 6 months)."""
+    from frappe.utils import add_days, today
     return {
         "from_date": add_days(today(), -180),
-        "to_date": today()
+        "to_date": today(),
     }
 
 
