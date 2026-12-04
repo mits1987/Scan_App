@@ -354,3 +354,82 @@ def get_workflow_actions():
 
     return _get()
 
+
+@frappe.whitelist()
+def get_order_status_report(from_date, to_date, status=None, search=None):
+    """Get Sales Orders for Order Status report (Customer portal).
+
+    Uses ignore_permissions because Customer role has select but not field-level
+    filter permission on the 'customer' field.
+    """
+    from frappe.utils import cstr
+
+    SALES_ORDER = "Sales Order"
+
+    # Base filters - same as Web Page
+    filters = [
+        ["docstatus", "in", [0, 1]],
+        ["transaction_date", ">=", from_date],
+        ["transaction_date", "<=", to_date],
+        ["workflow_state", "!=", None],
+    ]
+
+    # Customer portal: only show orders for the logged-in customer
+    # Get customer from user permissions (User Permission doctype)
+    allowed_customers = frappe.get_all(
+        "User Permission",
+        filters={"user": frappe.session.user, "allow": "Customer"},
+        pluck="for_value"
+    )
+    if allowed_customers:
+        filters.append(["customer", "in", allowed_customers])
+    else:
+        return []
+
+    fields = [
+        "name", "transaction_date", "customer_name", "custom_job_name", "custom_jobtype",
+        "custom_no_of_cylinders", "custom_final_height", "custom_full_width",
+        "custom_cylinder_tmm", "workflow_state", "status", "custom_proofing_start",
+        "custom_artwork_approved", "custom_fabrication_start", "custom_engraving_start", "custom_closed"
+    ]
+
+    # Use ignore_permissions to bypass field-level filter check on 'customer'
+    orders = frappe.get_list(
+        SALES_ORDER,
+        fields=fields,
+        filters=filters,
+        order_by="transaction_date desc, name desc",
+        limit_page_length=5000,
+        ignore_permissions=True,
+    )
+
+    # Apply status filter client-side (same as Web Page)
+    if status and status != "":
+        filtered = []
+        for so in orders:
+            ds = so.workflow_state if so.workflow_state != "Ready for Billing" else (so.status or so.workflow_state)
+            if ds == status:
+                filtered.append(so)
+        orders = filtered
+
+    # Apply search filter
+    if search and search.strip():
+        term = search.strip().lower()
+        orders = [so for so in orders if
+            (so.name and so.name.lower().includes(term)) or
+            (so.custom_job_name and so.custom_job_name.lower().includes(term))
+        ]
+
+    return orders
+
+
+@frappe.whitelist()
+def get_default_date_range():
+    """Return a wide default date range that covers existing data."""
+    from frappe.utils import add_months, today, date
+    # Default to 18 months back to cover existing orders
+    return {
+        "from_date": add_months(today(), -18),
+        "to_date": today()
+    }
+
