@@ -427,9 +427,21 @@ def get_order_status_report(from_date, to_date, status=None, search=None):
 def get_default_date_range():
     """Return a wide default date range that covers existing data."""
     from frappe.utils import add_months, today, date
-    # Default to 18 months back to cover existing orders
+    # Default to 6 months back to cover existing orders
     return {
-        "from_date": add_months(today(), -18),
+        "from_date": add_days(today(), -180),
         "to_date": today()
     }
+
+
+@frappe.whitelist()
+def get_allowed_customers():
+    """Return list of customers the current user has permission to view."""
+    user = frappe.session.user
+    customers = frappe.get_all(
+        "User Permission",
+        filters={"user": user, "allow": "Customer"},
+        pluck="for_value"
+    )
+    return customers or []
 
