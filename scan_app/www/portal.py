@@ -19,6 +19,18 @@ page, so `/portal?doctype=Sales Order` keeps working.
 
 A site without the Insights chart keeps Frappe's own portal home, so the
 dashboard appears only where it has been built.
+
+## Wide page layout
+
+Frappe's website layout wraps the page in a `.container` and then wraps the
+content in a second one, so a portal page uses well under half of a wide
+screen. The wide layout drops the inner container and lets the page use the
+full width.
+
+It is off by default and switched on per site, because the app directory is
+shared by every site: add this to the site's `site_config.json` to turn it on
+
+    "portal_dashboard_wide_layout": 1
 """
 
 import frappe
@@ -34,6 +46,10 @@ CHART_NAME = "portal-order-status-6m-chart"
 # The window the dashboard shows. The chart's own query carries the same
 # window; this only labels it.
 WINDOW_MONTHS = 6
+
+# Per-site switch for the wide page layout, read from the site's
+# site_config.json. See the module docstring.
+WIDE_LAYOUT_CONF = "portal_dashboard_wide_layout"
 
 # How each measure of the chart is presented. The key is the chart's own id
 # for the measure, so renaming a measure in Insights keeps the card working.
@@ -55,12 +71,25 @@ def get_context(context, **dict_params):
 
 	core_portal.get_context(context, **dict_params)
 
+	if wide_layout_enabled():
+		# `full_width` drops the inner `.container`; the class lets the styles
+		# widen the outer one and give the content column the full width.
+		context.full_width = True
+		context.body_class = " ".join(
+			part for part in (context.body_class, "portal-wide") if part
+		)
+
 	if frappe.local.form_dict.doctype:
 		return context
 
 	context.dashboard = get_dashboard()
 
 	return context
+
+
+def wide_layout_enabled():
+	"""Is the wide page layout switched on for this site?"""
+	return bool(frappe.conf.get(WIDE_LAYOUT_CONF))
 
 
 def get_dashboard():
