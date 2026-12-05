@@ -13,6 +13,23 @@ app_version = "1.0.0"
 import scan_app.session  # noqa: F401
 import scan_app.api  # noqa: F401
 
+# Customer portal row-level scoping. A customer portal account may only ever
+# read the documents of the Customer it is linked to. Without this, a Customer
+# account holding no User Permission on Customer reads every Sales Order on the
+# site. See scan_app/permissions.py for why this lives at the permission layer.
+permission_query_conditions = {
+	"Sales Order": "scan_app.permissions.customer_scope_condition",
+	"Sales Invoice": "scan_app.permissions.customer_scope_condition",
+	"Delivery Note": "scan_app.permissions.customer_scope_condition",
+}
+
+# The customer portal home page. This app ships its own www/portal.html and
+# www/portal.py, which shadow Frappe's own portal page: the home view is the
+# last-30-days dashboard instead of "Welcome to the Portal", and the
+# `?doctype=` list view is unchanged. Frappe resolves a page from the app that
+# was installed last, so this app has to stay last in the installed apps for
+# the shadow to hold. See scan_app/www/portal.py.
+
 # Customer portal "Order Status" page (Web Page: printen-status, route /Order_status).
 # Kept as a fixture so every site gets the same page on `bench migrate`.
 fixtures = [

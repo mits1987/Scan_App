@@ -1,0 +1,52 @@
+{% extends "templates/web.html" %}
+{% block footer %}{% endblock %}
+
+
+{% block header %}
+    {% if doctype %}
+        <h3 class="my-account-header">
+            {{ title or (_("{0} List").format(_(doctype))) }}
+        </h3>
+    {% else %}
+        <h3 class="my-account-header">{{ _("Dashboard") }}</h3>
+    {% endif %}
+{% endblock %}
+
+{% block page_content %}
+{% if not doctype %}
+    <div class="portal-dashboard">
+        <div class="portal-dashboard-head">
+            <div class="portal-dashboard-title">{{ _("Last 6 Months") }}</div>
+            <div class="portal-dashboard-period">{{ dashboard.period if dashboard else "" }}</div>
+        </div>
+
+        {% if dashboard and dashboard.cards %}
+        <div class="portal-metric-grid">
+            {% for card in dashboard.cards %}
+            <div class="portal-metric">
+                <div class="portal-metric-label">{{ card.label }}</div>
+                <div class="portal-metric-value">{{ card.value }}</div>
+                {% if card.hint %}<div class="portal-metric-hint">{{ card.hint }}</div>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="portal-dashboard-empty">{{ _("No dashboard data is available yet.") }}</div>
+        {% endif %}
+
+        <p class="portal-dashboard-note">
+            {{ _("On-time delivery counts orders that were closed within 7 days of the artwork approval date.") }}
+        </p>
+    </div>
+{% else %}
+    {% if introduction %}
+        <p>{{ introduction }}</p>
+    {% endif %}
+
+    {% include list_template %}
+
+    {% if list_footer %}
+        {{ list_footer }}
+    {% endif %}
+{% endif %}
+{% endblock %}
