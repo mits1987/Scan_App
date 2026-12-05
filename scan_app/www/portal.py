@@ -16,6 +16,9 @@ sees their own numbers.
 
 The `?doctype=` branch is untouched: it still renders Frappe's standard list
 page, so `/portal?doctype=Sales Order` keeps working.
+
+A site without the Insights chart keeps Frappe's own portal home, so the
+dashboard appears only where it has been built.
 """
 
 import frappe
