@@ -30,6 +30,12 @@ permission_query_conditions = {
 # was installed last, so this app has to stay last in the installed apps for
 # the shadow to hold. See scan_app/www/portal.py.
 
+# The wide page layout for the customer portal. The hook gives every page of
+# the portal the wide layout, not just the dashboard - the list pages and the
+# Order Status page are rendered by Frappe's own templates, which this app
+# does not control. See scan_app/portal_layout.py.
+update_website_context = ["scan_app.portal_layout.update_website_context"]
+
 # Customer portal "Order Status" page (Web Page: printen-status, route /Order_status).
 # Kept as a fixture so every site gets the same page on `bench migrate`.
 fixtures = [

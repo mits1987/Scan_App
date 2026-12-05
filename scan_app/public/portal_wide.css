@@ -1,0 +1,53 @@
+/* Wide page layout for the customer portal.
+
+   Frappe wraps a website page in a `.container` and then wraps the content
+   in a second one, so a portal page used well under half of a wide screen:
+   at 1440px the content was 982px. This drops the inner container, lets the
+   page container grow and gives the content column the space that is left
+   over after the sidebar.
+
+   It is switched on per site with `portal_dashboard_wide_layout` in the
+   site's site_config.json, because the app directory is shared by every
+   site. The rules are scoped to `body.portal-wide`, which the
+   `update_website_context` hook in scan_app/portal_layout.py adds. */
+
+/* The page container is the only `.container` that is a direct child of the
+   body - the navbar's and the footer's sit inside their own elements. */
+body.portal-wide > .container {
+	max-width: 1800px;
+}
+
+/* The navbar keeps its own container, which is narrower than the page. Let
+   it grow as well, so the brand stays lined up with the content below it. */
+body.portal-wide nav.navbar > .container {
+	max-width: 1800px;
+}
+
+@media (min-width: 1200px) {
+	body.portal-wide > .container,
+	body.portal-wide nav.navbar > .container {
+		padding-left: 2.5rem;
+		padding-right: 2.5rem;
+	}
+}
+
+/* The sidebar keeps its width; the content column takes everything else.
+   `flex-basis: 0` and `min-width: 0` are needed: a flex item defaults to
+   `min-width: auto`, which stops the column from shrinking into the space
+   that is actually left over. */
+body.portal-wide .sidebar-column {
+	flex: 0 0 170px;
+	max-width: 170px;
+}
+
+body.portal-wide .main-column {
+	flex: 1 1 0%;
+	max-width: none;
+	min-width: 0;
+}
+
+/* `full_width` removed the `.container` from <main>, which also took its
+   padding with it. Give the content back its own breathing room. */
+body.portal-wide .page-content-wrapper .page_content {
+	padding: 0 0.25rem;
+}
