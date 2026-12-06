@@ -359,10 +359,18 @@ def get_workflow_actions():
 def get_order_status_report(from_date, to_date, status=None, search=None):
     """Get Sales Orders for Order Status report (Customer portal).
 
-    Uses ignore_permissions because Customer role has select but not field-level
-    filter permission on the 'customer' field.
+    The portal page reads the orders through this endpoint instead of asking
+    the browser for them with `frappe.client.get_list`. A client-side list
+    query is checked against the field level permissions of the account: a
+    field that sits above the account's permission level (`transaction_date`
+    does, for one) answers "Not permitted" and the customer sees a red
+    toast on the page.
+
+    Here the server does the reading. A customer portal account gets the
+    orders of the Customer records it is linked to, read with
+    `ignore_permissions`; staff get the orders their own permissions allow.
     """
-    from frappe.utils import cstr
+    from scan_app.permissions import allowed_customer_names, is_portal_customer
 
     SALES_ORDER = "Sales Order"
 
@@ -375,16 +383,12 @@ def get_order_status_report(from_date, to_date, status=None, search=None):
     ]
 
     # Customer portal: only show orders for the logged-in customer
-    # Get customer from user permissions (User Permission doctype)
-    allowed_customers = frappe.get_all(
-        "User Permission",
-        filters={"user": frappe.session.user, "allow": "Customer"},
-        pluck="for_value"
-    )
-    if allowed_customers:
+    portal_customer = is_portal_customer(frappe.session.user)
+    if portal_customer:
+        allowed_customers = allowed_customer_names(frappe.session.user)
+        if not allowed_customers:
+            return []
         filters.append(["customer", "in", allowed_customers])
-    else:
-        return []
 
     fields = [
         "name", "transaction_date", "customer_name", "custom_job_name", "custom_jobtype",
@@ -393,17 +397,19 @@ def get_order_status_report(from_date, to_date, status=None, search=None):
         "custom_artwork_approved", "custom_fabrication_start", "custom_engraving_start", "custom_closed"
     ]
 
-    # Use ignore_permissions to bypass field-level filter check on 'customer'
+    # A customer portal account reads the orders with ignore_permissions: the
+    # query above already narrows them to its own Customer records. Staff
+    # read them with their own permissions.
     orders = frappe.get_list(
         SALES_ORDER,
         fields=fields,
         filters=filters,
         order_by="transaction_date desc, name desc",
         limit_page_length=5000,
-        ignore_permissions=True,
+        ignore_permissions=portal_customer,
     )
 
-    # Apply status filter client-side (same as Web Page)
+    # Apply status filter (same rule as the Web Page)
     if status and status != "":
         filtered = []
         for so in orders:
@@ -416,8 +422,8 @@ def get_order_status_report(from_date, to_date, status=None, search=None):
     if search and search.strip():
         term = search.strip().lower()
         orders = [so for so in orders if
-            (so.name and so.name.lower().includes(term)) or
-            (so.custom_job_name and so.custom_job_name.lower().includes(term))
+            (so.name and term in so.name.lower()) or
+            (so.custom_job_name and term in so.custom_job_name.lower())
         ]
 
     return orders
