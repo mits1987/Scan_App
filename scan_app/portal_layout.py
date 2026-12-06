@@ -14,9 +14,14 @@ shared by every site: add this to the site's site_config.json to turn it on
 The hook applies to every page of the customer portal - the portal home, the
 list pages behind Invoices and Shipments, the Order Status page - not just
 the dashboard, so the portal looks the same wherever the customer walks.
+
+It also carries the job name on the portal's invoice and delivery pages; see
+`scan_app/portal_job_name.py`.
 """
 
 import frappe
+
+from scan_app.portal_job_name import apply_job_names, job_name_css, job_name_enabled
 
 # The per-site switch, read from the site's site_config.json.
 WIDE_LAYOUT_CONF = "portal_dashboard_wide_layout"
@@ -31,25 +36,35 @@ def wide_layout_enabled():
 
 
 def update_website_context(context):
-	"""Give the customer's pages the wide layout.
+	"""Give the customer's pages the wide layout and the job names.
 
 	Frappe runs this hook for every website page that is rendered through
 	its templates: the portal home, the list pages behind Invoices and
 	Shipments, and the Order Status web page alike.
 	"""
-	if not wide_layout_enabled():
-		return {}
-
 	if not is_portal_page(context):
 		return {}
 
-	body_class = " ".join(part for part in (context.get("body_class"), "portal-wide") if part)
+	updates = {}
+	head_include = context.get("head_include") or ""
 
-	return {
-		"full_width": True,
-		"body_class": body_class,
-		"head_include": (context.get("head_include") or "") + wide_css(),
-	}
+	if wide_layout_enabled():
+		# `full_width` drops the inner `.container`; the class lets the styles
+		# widen the outer one and give the content column the full width.
+		updates["full_width"] = True
+		updates["body_class"] = " ".join(
+			part for part in (context.get("body_class"), "portal-wide") if part
+		)
+		head_include += wide_css()
+
+	if job_name_enabled():
+		apply_job_names(context)
+		head_include += job_name_css()
+
+	if head_include:
+		updates["head_include"] = head_include
+
+	return updates
 
 
 def is_portal_page(context):

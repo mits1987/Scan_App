@@ -1,0 +1,10 @@
+/* The job name on the portal's invoice and delivery pages.
+
+   The template prints the item description as plain text, so the line break
+   between the Sales Order and the job name needs `white-space: pre-line` to
+   survive. The spaces are still collapsed and a long job name still wraps at
+   the edge of the column. */
+
+.item-description {
+	white-space: pre-line;
+}
