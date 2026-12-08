@@ -36,6 +36,12 @@ permission_query_conditions = {
 # does not control. See scan_app/portal_layout.py.
 update_website_context = ["scan_app.portal_layout.update_website_context"]
 
+# A customer who lands on /desk gets Frappe's "Not Permitted" 403, because the
+# Desk refuses Website Users and the login page sends the customer back to
+# /desk after signing in. This hook redirects that 403 to the portal home.
+# Off by default; switch it on per site with "portal_desk_redirect": 1.
+after_request = ["scan_app.portal_desk.after_request"]
+
 # Customer portal "Order Status" page (Web Page: printen-status, route /Order_status).
 # Kept as a fixture so every site gets the same page on `bench migrate`.
 fixtures = [
