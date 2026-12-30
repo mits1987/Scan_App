@@ -1,200 +1,162 @@
 # Scan App
 
-A one-screen, installable web app for the shop floor. A worker scans a Sales
-Order barcode, sees the job details, and taps the workflow step their role
-allows.
+Shop-floor scanning application for Kreativ Gravures - camera-based Sales Order barcode scanning with workflow transitions.
 
-Designed for Android + Chrome, installed from the browser as a PWA. No Play
-Store, no native build.
+## Overview
 
----
+Progressive Web App (PWA) for shop-floor workers to scan Sales Order barcodes and transition workflow states using mobile device cameras.
 
-## What it does
+## Architecture
 
-- **Scan or type** a Sales Order number. The camera fills the field; the number
-  can also be typed, or entered by a Bluetooth scanner acting as a keyboard.
-  The Code128 barcode on the Job Card print encodes the Sales Order number,
-  which is exactly what the app looks up.
-- **Shows the order**: job name, customer, job type, cylinder count, and the
-  specification fields you configure.
-- **Shows who is signed in.** The logged-in user's name sits in the header next
-  to the sign-out button, on every screen, so nobody applies a status change
-  under the wrong name.
-- **Offers exactly the transitions the desk offers.** The buttons come from
-  Frappe's own `get_transitions()` — the same role and state rules the desk
-  uses — so the phone and the desk can never disagree. The first button is the
-  forward step, the rest sit below it. When no step belongs to this user, the
-  buttons are replaced by a "Waiting for <role>" note.
-- **Queues offline**. If the network drops, the action is stored in IndexedDB
-  and sent automatically when the connection returns.
-- **Writes an audit trail** to `Scan Audit Log`.
-
-Statuses are never hardcoded. The app asks Frappe's `get_transitions()` what is
-allowed, so adding or renaming a workflow step needs no code change.
-
----
-
-## Requirements
-
-| Item | Requirement |
-|---|---|
-| Frappe | v15 or v16 |
-| ERPNext | Required (Sales Order + Workflow) |
-| Python | 3.10+ |
-| HTTPS | Required for camera and service worker |
-| Browser | Chrome on Android (Chrome 83+ for `BarcodeDetector`) |
-
----
-
-## Install
-
-```bash
-cd ~/frappe-bench
-bench get-app https://github.com/mits1987/Scan_App
-bench --site your-site install-app scan_app
-bench --site your-site clear-cache
+```
+┌─────────────────────────────────────────────────────────────┐
+│                      Scan App Architecture                   │
+├─────────────────────────────────────────────────────────────┤
+│  Frontend: scan.html (SPA, vanilla JS)                      │
+│  Camera: navigator.mediaDevices.getUserMedia()              │
+│  Barcode: BarcodeDetector API + fallback                    │
+│  PWA: Service Worker (scan-sw.js) + Manifest               │
+│  Auth: Session-based (CSRF token via session_info)         │
+│  API: /api/method/scan_app.api.apply_status                │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-Then open `https://your-site/scan`.
+## URLs
 
----
+| Environment | URL | Notes |
+|-------------|-----|-------|
+| **Production** | `https://129.213.144.194/scan` | Serves kreativ216 on :443 |
+| **Legacy (broken)** | `http://129.213.144.194:86/scan` | Redirects to HTTPS |
+| **Sandbox** | `https://krunal.kreativgravures.com/scan` | Cloudflare → :88 |
 
-## Setup
+## Key Requirements
 
-### 1. Scan App Settings
+- **HTTPS Required** - Camera/PWA needs secure context
+- **HTTPS on IP** - Let's Encrypt IP certificate (shortlived profile, 160h)
+- **Camera Permission** - Must grant on first visit
+- **HTTPS on IP** - Let's Encrypt shortlived profile (160h validity)
 
-Open **Scan App Settings** in the desk.
+## TLS Certificate (IP Address)
 
-| Setting | Default | Meaning |
-|---|---|---|
-| App Title | Scan Order | Shown in the header and as the installed app name |
-| Scan Hint | Point the camera at the barcode | Text under the scan button |
-| Job Name Field | `custom_job_name` | Sales Order field shown as the headline |
-| Job Type Field | `custom_jobtype` | Shown next to the customer |
-| Cylinder Qty Field | `custom_no_of_cylinders` | Shown as the big number |
-| Specification Fields | 8 fieldnames | One per line; labels come from ERPNext |
-| Allowed Role Suffix | *(empty)* | Leave empty to offer exactly the same transitions as the desk. Set it to e.g. `User` to lock the phone to shop-floor roles only. |
-| Forward Only | off | Set to on to hide the backwards transitions (e.g. sending an order back to Open). Off means the phone offers the same backwards steps as the desk. |
-| Allow Offline Queue | on | Queue actions when offline |
-| Max Queued Actions | 200 | Refuses new queue entries beyond this |
-| Allow Manual Entry | on | Show the text input |
-| Ask Before Applying | on | Confirm sheet before changing status |
-| Auto Return (seconds) | 3 | Return to the scanner after success |
+| Property | Value |
+|----------|-------|
+| **Type** | Let's Encrypt IP-address certificate |
+| **Profile** | `shortlived` (only profile supporting IP identifiers) |
+| **Validity** | 160h (~6.7 days) |
+| **Cert** | `/etc/letsencrypt/live/129.213.144.194/fullchain.pem` |
+| **Key** | `/etc/letsencrypt/live/129.213.144.194/privkey.pem` |
+| **Chain** | YE2 → Root YE → ISRG Root X2 → ISRG Root X1 |
 
-Field labels are read from ERPNext at runtime. Renaming "Circum" to
-"Circumference" in Customize Form updates the app without a redeploy.
+## Nginx Configuration
 
-### 2. Roles
+| File | Purpose |
+|------|---------|
+| `/etc/nginx/conf.d/scan-ip-acme.conf` | Port 80: ACME HTTP-01 challenge + HTTPS redirect |
+| `/etc/nginx/conf.d/scan-ip-tls.conf` | Port 443 (kreativ216) + Port 88 redirect (krunal_test) |
+| `/etc/nginx/conf.d/frappe-bench-v16.conf` | Main config (ports 85, 86, 88) |
 
-The app uses Frappe's own rule. A transition is offered when
+### Critical Nginx Gotchas
 
-1. the logged-in user holds the transition's **allowed role**, and
-2. the transition leaves the order's **current workflow state**, and
-3. the transition's conditions pass (including self-approval rules).
+1. **conf.d order matters**: `frappe-bench-v16.conf` sorts BEFORE `scan-ip-*.conf` → keeps :86/:88 defaults for Cloudflare
+2. **Global SSL config is broken**: `/etc/nginx/nginx.conf` has `ssl_protocols SSLv3 TLSv1` + RC4 → **MUST override in :443 block**
+3. **conf.d alphabetical order** determines default server for ports 86/88/443
 
-That is exactly the rule the desk uses, so **the phone and the desk always
-offer the same buttons**. A Production Manager sees `Send for Billing`, an
-Accounts Manager sees `Send for Billing`, a Proofing User sees `Send for
-Proofing` — and nothing else once the order has left the proofing stage.
-
-Two settings can narrow this when a site wants a locked-down phone:
-
-| Setting | Effect |
-|---|---|
-| Allowed Role Suffix | Set to e.g. `User` to offer only shop-floor transitions and hide the manager ones. |
-| Forward Only | Set to on to hide the backwards transitions (e.g. sending an order back to Open). |
-
-Both are **off by default**, so out of the box the app is identical to the
-desk. The server re-checks the real role and the real state on every apply,
-so the phone can never bypass them — a stale screen is rejected, not applied.
-
-### 3. Phone setup (once per device)
-
-Do this while on WiFi, ideally as the supervisor:
-
-1. Open `https://your-site/scan` in Chrome
-2. Chrome menu → **Install app** (or **Add to Home screen**)
-3. Launch from the icon
-4. Log in — this registers the session on the device
-5. Tap **SCAN ORDER** and allow the camera
-
-After that the worker only taps the icon and points the camera.
-
----
-
-## Offline behaviour
-
-| Situation | What happens |
-|---|---|
-| Scan while offline, order cached | Card opens from IndexedDB, button queues the action |
-| Scan while offline, order never seen | "Scan this order once while online first" |
-| Action queued | Badge shows "N saved"; syncs when the connection returns |
-| Sync hits a conflict | Action is moved to **Needs attention**, badge turns red |
-| Network dies mid-request | Action is queued with the same `client_uuid`, so a retry cannot double-apply |
-
-Every action carries a `client_uuid`. `Scan Audit Log.client_uuid` has a unique
-index, so a retried request is recognised and returns the existing result
-instead of applying twice.
-
----
-
-## Audit log
-
-`Scan Audit Log` records every successful transition:
-
-| Field | Notes |
-|---|---|
-| Sales Order | Linked to the order |
-| Status | `Success` or `Rejected` |
-| Action / From / To | The transition that ran |
-| User | Whoever applied it |
-| Queued Offline | Was it applied from the offline queue |
-| Queued At / Synced At | Time on the phone vs. time on the server |
-| Device | User agent string |
-| Client UUID | Unique; only set on successes |
-
-Rejected attempts are logged only for the meaningful cases — a blocked rollback,
-a role violation, or a conflict. Plain double-taps are not recorded.
-
----
-
-## Edge cases handled
-
-- Double-tap → button disabled + `client_uuid` idempotency
-- Order moved by someone else → server rejects with `conflict`, app reloads
-- Rollback attempt → `rollback_blocked`, "ask a manager to send it back"
-- Session expired → redirect to login
-- Page left open while the session changed → the app re-syncs the CSRF token
-  and retries the request instead of showing "Could not reach the server"
-- Phone re-logs in → the cached page is replaced by a fresh one, so the name
-  in the header and the token in the request always belong to the current
-  session
-- Camera denied → falls back to typing, with a message
-- `BarcodeDetector` unsupported → typing only, no dead button
-- Queue full → refuses and asks for a connection
-- Cancelled order → refused before the card is shown
-- Missing cylinder count → shows "—" instead of breaking
-
----
-
-## Uninstall
+## Certbot (IP Certificate)
 
 ```bash
-bench --site your-site uninstall-app scan_app
+# Staging test first
+sudo certbot certonly --staging --preferred-profile shortlived \
+  --webroot --webroot-path /var/www/certbot \
+  --ip-address 129.213.144.194 \
+  --email admin@kreativ.com --agree-tos --non-interactive
+
+# Production
+sudo certbot certonly --preferred-profile shortlived \
+  --webroot --webroot-path /var/www/certbot \
+  --ip-address 129.213.144.194 \
+  --email admin@kreativ.com --agree-tos --non-interactive
+
+# Force renew
+sudo certbot renew --force-renewal --cert-name 129.213.144.194
 ```
+
+### Renewal
+
+- **Timer**: snap certbot timer (twice daily at half-life ~80h)
+- **Watchdog**: `/usr/local/sbin/scan-ip-cert-watchdog.sh` (every 6h via systemd)
+- **Only force-renews** inside 24h of expiry (last resort)
+
+## Cloudflare Topology
+
+```
+Cloudflare Edge (TLS termination)
+    ↓ plaintext HTTP on :88
+Origin (Host: krunal.kreativgravures.com)
+    ↓ plaintext HTTP on :86
+Production Origin (Host: 162.kreativgravures.com)
+```
+
+- CF terminates TLS at edge
+- Plaintext HTTP on :88 to origin (Host: `krunal.kreativgravures.com`)
+- Origin TLS on :443 is additive, independent of CF
+- CF IPs: `104.21.31.86`, `172.67.175.129`
+
+## Assets
+
+| File | Purpose |
+|------|---------|
+| `scan.html` | Main SPA entry point |
+| `scan-sw.js` | Service Worker (network-first page, cache-first assets) |
+| `scan-manifest.json` | PWA Manifest |
+| `scan-icon-192.png` | PWA Icon (192x192) |
+| `scan-icon-512.png` | PWA Icon (512x512) |
+
+## API Endpoints
+
+| Endpoint | Method | Purpose |
+|----------|--------|---------|
+| `/api/method/scan_app.api.apply_status` | POST | Apply workflow transition |
+| `/api/method/scan_app.session.session_info` | GET | Get CSRF token + user info |
+| `/api/method/scan_app.api.get_workflow_actions` | GET | Get available actions for SO |
+
+## Service Worker
+
+- **Scope**: `/scan`
+- **Strategy**: Network-first for page, cache-first for assets
+- **Registration**: Auto on `/scan` page load
+- **Issue**: Service workers don't install in server's snap Chromium (local browser artifact)
+
+## Development
+
+```bash
+# Build assets (if JS/CSS changed)
+bench --site <site> build-assets
+
+# Clear cache after changes
+bench --site <site> clear-cache
+```
+
+## Troubleshooting
+
+| Issue | Solution |
+|-------|----------|
+| No camera access | Use HTTPS URL (`https://129.213.144.194/scan`), not HTTP |
+| PWA not installing | Needs HTTPS + manifest + SW; test on real Android |
+| Camera permission denied | Check browser permissions; clear site data |
+| Certificate expired | Run `sudo certbot renew --force-renewal --cert-name 129.213.144.194` |
+| Redirect loop | Check nginx conf.d order; ensure :86/:88 defaults for CF |
+
+## Deployment Checklist
+
+- [ ] TLS cert valid (check `openssl x509 -in /etc/letsencrypt/live/129.213.144.194/cert.pem -noout -dates`)
+- [ ] Nginx config valid (`nginx -t`)
+- [ ] Port 443 accessible externally
+- [ ] Port 80 accessible for ACME
+- [ ] Scan App assets served correctly
+- [ ] Service worker registers
+- [ ] Camera permission prompts on Android
+- [ ] PWA install prompt appears
 
 ---
 
-## Known constraints
-
-- **`Fabrication User` is on no transition** in the default ERPNext setup, so
-  no operator can move an order from *Open* to *Fabrication In Process*. That
-  step is `Production Manager` only. If operators should start jobs from the
-  phone, add that role to the transition in the Workflow.
-- **`Send for Billing` submits the Sales Order** (`doc_status = 1`). It is
-  offered to whichever roles the workflow allows for it (Accounts Manager, and
-  Production Manager from some states), because the app mirrors the desk.
-- **`Hold by Customer` is allowed to `All`**, which includes every logged-in
-  user, so every user sees that button — same as in the desk.
-- **Camera auto-start needs one prior grant.** Chrome will not show a permission
-  prompt without a tap, so the first launch always needs one tap on SCAN ORDER.
+*Last updated: 2026-12-16*
